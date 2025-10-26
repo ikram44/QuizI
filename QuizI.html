@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>اختبار تجويد تفاعلي</title>
+<style>
+body { font-family: Arial, sans-serif; direction: rtl; margin: 20px; background: #ffe4e1; }
+h1, h2 { text-align: center; color: #2E8B57; }
+.question { margin-bottom: 25px; padding: 15px; border: 1px solid #ccc; border-radius: 10px; background-color: #fff0f5; position: relative; overflow: hidden; }
+.options button { display: block; margin: 5px 0; padding: 10px; width: 100%; border-radius: 5px; border: none; cursor: pointer; font-size: 16px; transition: transform 0.2s; }
+.options button:hover { transform: scale(1.05); }
+.correct { background-color: #4CAF50; color: white; }
+.wrong { background-color: #f44336; color: white; }
+.feedback { margin-top: 10px; font-weight: bold; font-size: 16px; }
+#result { text-align: center; font-size: 22px; font-weight: bold; color: #2E8B57; margin-top: 30px; }
+#funnyMessage { text-align: center; margin-top: 20px; font-size: 18px; color: #ff4500; }
+#quizContainer { display:none; }
+
+.falling {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  font-size: 24px;
+  pointer-events: none;
+  animation: fall 2s linear forwards;
+}
+@keyframes fall {
+  0% { top: -40px; opacity: 1; transform: rotate(0deg); }
+  100% { top: 100%; opacity: 0; transform: rotate(360deg); }
+}
+
+/* Animation finale spéciale */
+#resultConfetti {
+  position: fixed;
+  top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<h1>اختبار تجويد تفاعلي / Quiz Tajweed</h1>
+<h2>إعداد: إكرام خليف</h2>
+
+<div id="startContainer" style="text-align:center;">
+<label>الاسم / Nom: <input type="text" id="studentName"></label><br><br>
+<button onclick="startQuiz()">ابدأ الاختبار / Commencer le quiz</button>
+</div>
+
+<div id="quizContainer"></div>
+<div id="funnyMessage"></div>
+<div id="result"></div>
+<div id="resultConfetti"></div>
+
+<audio id="correctSound" src="https://www.soundjay.com/buttons/sounds/button-3.mp3"></audio>
+<audio id="wrongSound" src="https://www.soundjay.com/buttons/sounds/button-10.mp3"></audio>
+
+<script>
+const questions = [
+  { text: "الحكم التجويدي في قوله تعالى: 'عليمٌ حكيم'", options: ["أ) إدغام كامل بغنة", "ب) إدغام كامل بدون غنة", "ج) إدغام ناقص بغنة", "د) الإظهار الحلقى", "هـ) الإظهار الشفوي"], correct: 3 },
+  { text: "الحكم التجويدي في قوله تعالى: 'مِنْهُم'", options: ["أ) إدغام كامل بغنة", "ب) إدغام كامل بدون غنة", "ج) إدغام ناقص بغنة", "د) الإظهار الحلقى", "هـ) الإظهار الشفوي"], correct: 3 },
+  { text: "الحكم التجويدي في قوله تعالى: 'غفورٌ رحيم'", options: ["أ) إدغام كامل بغنة", "ب) إدغام كامل بدون غنة", "ج) إدغام ناقص بغنة", "د) الإظهار الشفوي"], correct: 1 },
+  { text: "الحكم التجويدي في قوله تعالى: 'سميعٌ بصير'", options: ["أ) إدغام كامل بغنة", "ب) إدغام كامل بدون غنة", "ج) إدغام ناقص بغنة", "د) الإقلاب", "هـ) الإظهار الشفوي"], correct: 3 },
+  { text: "الحكم التجويدي في قوله تعالى: 'عليمٌ بذات الصدور'", options: ["أ) إدغام كامل بغنة", "ب) إدغام كامل بدون غنة", "ج) إدغام ناقص بغنة", "د) الإقلاب", "هـ) الإظهار الشفوي"], correct: 3 },
+  { text: "الحكم التجويدي في قوله تعالى: 'منْ يعمل'", options: ["أ) إدغام كامل بغنة", "ب) إدغام كامل بدون غنة", "ج) إدغام ناقص بغنة", "د) الإظهار الحقيقي", "هـ) الإظهار الشفوي"], correct: 3 },
+  { text: "في كلمة 'كفّارا'، حرف الراء مفخّم أم مرقّق؟", options: ["أ) مفخّم", "ب) مرقّق"], correct: 0 },
+  { text: "الحكم التجويدي للمدّ في كلمة 'الضّالّين'", options: ["أ) مد طبيعي", "ب) مد واجب متصل", "ج) مد جائز منفصل", "د) مد لازم كلمي مثقل"], correct: 3 },
+  { text: "الحكم التجويدي في قوله تعالى: 'منْ أنفسكم'", options: ["أ) الإظهار الحلقى", "ب) إدغام كامل بغنة", "ج) الإقلاب", "د) إدغام ناقص بغنة"], correct: 0 },
+  { text: "الإقلاب من أحكام الميم الساكنة", options: ["أ) صح", "ب) خطأ"], correct: 1 }
+];
+
+let currentQuestion = 0;
+let score = 0;
+let studentAnswers = [];
+let studentName = "";
+
+function startQuiz() {
+  studentName = document.getElementById('studentName').value.trim();
+  if(studentName === "") { alert("يرجى إدخال الاسم / Veuillez entrer votre nom"); return; }
+  document.getElementById('startContainer').style.display = "none";
+  document.getElementById('quizContainer').style.display = "block";
+  showQuestion();
+}
+
+function showQuestion() {
+  if(currentQuestion >= questions.length){
+    showResult();
+    return;
+  }
+  const q = questions[currentQuestion];
+  const quizDiv = document.getElementById('quizContainer');
+  let html = `<div class="question"><p><strong>السؤال ${currentQuestion+1}:</strong> ${q.text}</p><div class="options">`;
+  q.options.forEach((opt, index)=>{
+    html += `<button onclick="checkAnswer(this, ${index === q.correct})">${opt}</button>`;
+  });
+  html += `</div><div class="feedback"></div></div>`;
+  quizDiv.innerHTML = html;
+  document.getElementById('funnyMessage').innerHTML = "";
+}
+
+function createFallingEmoji(emoji) {
+  const div = document.createElement('div');
+  div.classList.add('falling');
+  div.textContent = emoji;
+  div.style.left = Math.random() * 90 + '%';
+  document.body.appendChild(div);
+  setTimeout(()=>div.remove(), 2000);
+}
+
+function createConfetti() {
+  const confettiContainer = document.getElementById('resultConfetti');
+  for(let i=0;i<50;i++){
+    const div = document.createElement('div');
+    div.classList.add('falling');
+    div.style.fontSize = (20 + Math.random()*30) + "px";
+    div.style.left = Math.random() * 100 + "%";
+    div.textContent = ['🎁','🎉','✨','🌟'][Math.floor(Math.random()*4)];
+    confettiContainer.appendChild(div);
+    setTimeout(()=>div.remove(), 4000);
+  }
+}
+
+function checkAnswer(button, correct) {
+  const q = questions[currentQuestion];
+  const feedback = button.parentElement.nextElementSibling;
+  const correctSound = document.getElementById('correctSound');
+  const wrongSound = document.getElementById('wrongSound');
+
+  studentAnswers.push({question: q.text, answer: button.textContent, correctAnswer: q.options[q.correct]});
+
+  if(correct){
+    button.classList.add('correct');
+    feedback.textContent = "🎉 أحسنت! إجابة صحيحة! / Correct!";
+    correctSound.play();
+    score++;
+    for(let i=0;i<10;i++) { createFallingEmoji('🎁'); createFallingEmoji('🎉'); }
+  } else {
+    button.classList.add('wrong');
+    feedback.textContent = "❌ إجابة خاطئة! / Incorrect!";
+    wrongSound.play();
+    document.getElementById('funnyMessage').innerHTML = `😤 <strong>غضبانة إكرام!</strong><br>يا ${studentName}، حاول مرة أخرى 😂`;
+    for(let i=0;i<10;i++) { createFallingEmoji('💢'); createFallingEmoji('🔥'); }
+  }
+
+  const buttons = button.parentElement.querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+
+  setTimeout(()=>{
+    currentQuestion++;
+    showQuestion();
+  }, 1200);
+}
+
+function showResult() {
+  document.getElementById('quizContainer').style.display = "none";
+  let resultDiv = document.getElementById('result');
+  resultDiv.innerHTML = `<h3>🏆 النتيجة النهائية للطالبة / Résultat final de ${studentName} :</h3>
+    <p>عدد الإجابات الصحيحة: ${score} من ${questions.length} / Score: ${score} sur ${questions.length}</p>
+    <h4>مراجعة الإجابات / Révision des réponses :</h4>`;
+  studentAnswers.forEach((item,index)=>{
+    resultDiv.innerHTML += `<p><strong>السؤال ${index+1}:</strong> ${item.question}<br>
+      إجابتك / Votre réponse: ${item.answer}<br>
+      الإجابة الصحيحة / Réponse correcte: ${item.correctAnswer}</p>`;
+  });
+
+  // Animation finale spéciale si tout est correct
+  if(score === questions.length){
+    createConfetti();
+    resultDiv.innerHTML += `<h2>🎊🎉 تهانينا ${studentName}! كل الإجابات صحيحة! 🎉🎊</h2>`;
+  } else if(score < 5){
+    document.getElementById('funnyMessage').innerHTML = `😤 <strong>غضبانة إكرام!</strong><br>يا ${studentName}، حاول مرة أخرى 😂`;
+  }
+}
+</script>
+
+</body>
+</html>
